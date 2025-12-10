@@ -1,54 +1,122 @@
-import { useEffect } from "react";
-import "@/App.css";
-import { BrowserRouter, Routes, Route } from "react-router-dom";
-import axios from "axios";
+import React, { useState, useEffect } from 'react';
+import ChatInterface from './components/ChatInterface';
+import Sidebar from './components/Sidebar';
+import ModeSelector from './components/ModeSelector';
+import OllamaStatus from './components/OllamaStatus';
+import MatrixRain from './components/MatrixRain';
+import { Toaster } from './components/ui/sonner';
+import './App.css';
 
-const BACKEND_URL = process.env.REACT_APP_BACKEND_URL;
-const API = `${BACKEND_URL}/api`;
+export default function App() {
+  const [selectedMode, setSelectedMode] = useState('assistant');
+  const [conversations, setConversations] = useState([]);
+  const [currentConversationId, setCurrentConversationId] = useState(null);
+  const [sidebarOpen, setSidebarOpen] = useState(true);
 
-const Home = () => {
-  const helloWorldApi = async () => {
+  // Load conversations
+  useEffect(() => {
+    fetchConversations();
+  }, []);
+
+  const fetchConversations = async () => {
     try {
-      const response = await axios.get(`${API}/`);
-      console.log(response.data.message);
-    } catch (e) {
-      console.error(e, `errored out requesting / api`);
+      const response = await fetch(`${process.env.REACT_APP_BACKEND_URL}/api/conversations`);
+      if (response.ok) {
+        const data = await response.json();
+        setConversations(data);
+      }
+    } catch (error) {
+      console.error('Error fetching conversations:', error);
     }
   };
 
-  useEffect(() => {
-    helloWorldApi();
-  }, []);
+  const handleNewChat = () => {
+    setCurrentConversationId(null);
+  };
+
+  const handleSelectConversation = (conversationId) => {
+    setCurrentConversationId(conversationId);
+  };
+
+  const handleDeleteConversation = async (conversationId) => {
+    try {
+      const response = await fetch(
+        `${process.env.REACT_APP_BACKEND_URL}/api/conversations/${conversationId}`,
+        { method: 'DELETE' }
+      );
+      if (response.ok) {
+        setConversations(conversations.filter(c => c.id !== conversationId));
+        if (currentConversationId === conversationId) {
+          setCurrentConversationId(null);
+        }
+      }
+    } catch (error) {
+      console.error('Error deleting conversation:', error);
+    }
+  };
 
   return (
-    <div>
-      <header className="App-header">
-        <a
-          className="App-link"
-          href="https://emergent.sh"
-          target="_blank"
-          rel="noopener noreferrer"
-        >
-          <img src="https://avatars.githubusercontent.com/in/1201222?s=120&u=2686cf91179bbafbc7a71bfbc43004cf9ae1acea&v=4" />
-        </a>
-        <p className="mt-5">Building something incredible ~!</p>
-      </header>
-    </div>
-  );
-};
+    <div className="app-container flex h-screen overflow-hidden relative">
+      {/* Matrix Rain Background */}
+      <MatrixRain />
+      
+      {/* Sidebar */}
+      <Sidebar
+        open={sidebarOpen}
+        onToggle={() => setSidebarOpen(!sidebarOpen)}
+        conversations={conversations}
+        currentConversationId={currentConversationId}
+        onNewChat={handleNewChat}
+        onSelectConversation={handleSelectConversation}
+        onDeleteConversation={handleDeleteConversation}
+      />
 
-function App() {
-  return (
-    <div className="App">
-      <BrowserRouter>
-        <Routes>
-          <Route path="/" element={<Home />}>
-            <Route index element={<Home />} />
-          </Route>
-        </Routes>
-      </BrowserRouter>
+      {/* Main Content */}
+      <div className="flex-1 flex flex-col relative z-10">
+        {/* Header */}
+        <header className="border-b border-primary/30 glass-effect backdrop-blur-xl">
+          <div className="px-6 py-4 flex items-center justify-between">
+            <div className="flex items-center gap-4">
+              {!sidebarOpen && (
+                <button
+                  onClick={() => setSidebarOpen(true)}
+                  className="p-2 hover:bg-primary/10 rounded-lg transition-colors"
+                >
+                  <svg className="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M4 6h16M4 12h16M4 18h16" />
+                  </svg>
+                </button>
+              )}
+              <div>
+                <h1 className="text-2xl font-bold text-neon-green tracking-wider">
+                  CYBER<span className="text-neon-cyan">AI</span>
+                </h1>
+                <p className="text-xs text-muted-foreground">Neural Interface v2.1</p>
+              </div>
+            </div>
+            
+            <OllamaStatus />
+          </div>
+          
+          {/* Mode Selector */}
+          <div className="px-6 pb-4">
+            <ModeSelector selectedMode={selectedMode} onModeChange={setSelectedMode} />
+          </div>
+        </header>
+
+        {/* Chat Interface */}
+        <ChatInterface
+          mode={selectedMode}
+          conversationId={currentConversationId}
+          onConversationCreated={(id) => {
+            setCurrentConversationId(id);
+            fetchConversations();
+          }}
+        />
+      </div>
+
+      {/* Toast Notifications */}
+      <Toaster position="top-right" />
     </div>
   );
 }
-
-export default App;
